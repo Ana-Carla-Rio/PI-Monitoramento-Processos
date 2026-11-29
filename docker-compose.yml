@@ -1,0 +1,84 @@
+services:
+
+  db:
+    build:
+      context: ./database
+
+    container_name: monitoramento-db
+
+    environment:
+      MYSQL_DATABASE: monitoramento_processos
+      MYSQL_ROOT_PASSWORD: ""
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+
+    volumes:
+      - dados_mysql:/var/lib/mysql
+
+    networks:
+      - monitoramento-network
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mysqladmin",
+          "ping",
+          "-h",
+          "localhost",
+          "-uroot",
+          "--silent"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+
+    container_name: monitoramento-backend
+
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: ""
+      DB_NAME: monitoramento_processos
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      - monitoramento-network
+
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+
+    container_name: monitoramento-frontend
+
+    ports:
+      - "8080:80"
+
+    depends_on:
+      - backend
+
+    networks:
+      - monitoramento-network
+
+    restart: unless-stopped
+
+
+networks:
+  monitoramento-network:
+    driver: bridge
+
+
+volumes:
+  dados_mysql:
